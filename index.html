@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Bird Advanced</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    background:#70c5ce;
+    font-family:Arial;
+}
+
+canvas{
+    background:#70c5ce;
+    border:2px solid black;
+}
+
+#gameOver{
+    position:absolute;
+    display:none;
+    text-align:center;
+    background:white;
+    padding:20px;
+    border-radius:10px;
+}
+button{
+    padding:10px 20px;
+    font-size:18px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<div id="gameOver">
+    <h1>Game Over</h1>
+    <h2 id="finalScore"></h2>
+    <button onclick="restartGame()">Restart</button>
+</div>
+
+<script>
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let bird, pipes, score, gameRunning, gameStarted;
+let wingFrame = 0;
+
+function init(){
+
+    bird = {
+        x:80,
+        y:250,
+        width:40,
+        height:30,
+        velocity:0,
+        gravity:0.28,
+        flapPower:-7
+    };
+
+    pipes = [];
+    score = 0;
+    gameRunning = true;
+    gameStarted = false;
+
+    document.getElementById("gameOver").style.display = "none";
+
+    createPipe();
+}
+
+function createPipe(){
+
+    const gap = 170;
+    const topHeight = Math.random()*250 + 50;
+
+    pipes.push({
+        x:canvas.width,
+        width:60,
+        top:topHeight,
+        bottom:canvas.height-topHeight-gap,
+        passed:false
+    });
+}
+
+function drawBird(){
+
+    ctx.save();
+    ctx.translate(bird.x,bird.y);
+
+    let rot = Math.max(Math.min(bird.velocity*0.05,1),-0.5);
+    ctx.rotate(rot);
+
+    // Body
+    ctx.fillStyle="yellow";
+    ctx.beginPath();
+    ctx.ellipse(0,0,20,15,0,0,Math.PI*2);
+    ctx.fill();
+
+    // Wing animation
+    wingFrame += 0.2;
+    let wingY = Math.sin(wingFrame)*4;
+
+    ctx.fillStyle="orange";
+    ctx.beginPath();
+    ctx.ellipse(-5,wingY,8,6,0,0,Math.PI*2);
+    ctx.fill();
+
+    // Eye
+    ctx.fillStyle="white";
+    ctx.beginPath();
+    ctx.arc(10,-5,4,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle="black";
+    ctx.beginPath();
+    ctx.arc(11,-5,2,0,Math.PI*2);
+    ctx.fill();
+
+    // Beak
+    ctx.fillStyle="orange";
+    ctx.beginPath();
+    ctx.moveTo(18,0);
+    ctx.lineTo(30,-3);
+    ctx.lineTo(18,5);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawPipes(){
+
+    ctx.fillStyle="green";
+
+    pipes.forEach(pipe=>{
+
+        ctx.fillRect(pipe.x,0,pipe.width,pipe.top);
+        ctx.fillRect(pipe.x,canvas.height-pipe.bottom,pipe.width,pipe.bottom);
+    });
+}
+
+function drawGround(){
+
+    ctx.fillStyle="#c2b280";
+    ctx.fillRect(0,canvas.height-40,canvas.width,40);
+}
+
+function drawScore(){
+
+    ctx.fillStyle="white";
+    ctx.font="30px Arial";
+
+    ctx.fillText("Score: "+score,10,40);
+}
+
+function update(){
+
+    if(!gameRunning) return;
+    if(!gameStarted) return;
+
+    bird.velocity += bird.gravity;
+    if(bird.velocity > 7) bird.velocity = 7;
+
+    bird.y += bird.velocity;
+
+    pipes.forEach(pipe=>{
+
+        pipe.x -= 3;
+
+        if(!pipe.passed && pipe.x + pipe.width < bird.x){
+            score++;
+            pipe.passed = true;
+        }
+
+        if(
+            bird.x + bird.width/2 > pipe.x &&
+            bird.x - bird.width/2 < pipe.x + pipe.width &&
+            (
+                bird.y - bird.height/2 < pipe.top ||
+                bird.y + bird.height/2 > canvas.height - pipe.bottom
+            )
+        ){
+            gameOver();
+        }
+    });
+
+    pipes = pipes.filter(p=>p.x>-60);
+
+    if(pipes.length===0 || pipes[pipes.length-1].x<200){
+        createPipe();
+    }
+
+    if(bird.y + bird.height/2 > canvas.height-40) gameOver();
+    if(bird.y - bird.height/2 < 0) gameOver();
+}
+
+function draw(){
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    drawPipes();
+    drawGround();
+    drawBird();
+    drawScore();
+
+    if(!gameStarted && gameRunning){
+
+        ctx.fillStyle="rgba(0,0,0,0.5)";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+
+        ctx.fillStyle="white";
+        ctx.font="40px Arial";
+        ctx.textAlign="center";
+
+        ctx.fillText("Tap To Start",canvas.width/2,250);
+
+        ctx.font="18px Arial";
+        ctx.fillText("Click / Space / Touch",canvas.width/2,300);
+    }
+}
+
+function gameLoop(){
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+function flap(){
+
+    if(!gameRunning) return;
+
+    if(!gameStarted){
+        gameStarted = true;
+    }
+
+    bird.velocity = bird.flapPower;
+}
+
+function gameOver(){
+
+    gameRunning = false;
+
+    document.getElementById("finalScore").innerText =
+    "Score: "+score;
+
+    document.getElementById("gameOver").style.display="block";
+}
+
+function restartGame(){
+    init();
+}
+
+document.addEventListener("keydown",e=>{
+    if(e.code==="Space") flap();
+});
+
+canvas.addEventListener("click",flap);
+canvas.addEventListener("touchstart",e=>{
+    e.preventDefault();
+    flap();
+});
+
+init();
+gameLoop();
+
+</script>
+
+</body>
+</html>
